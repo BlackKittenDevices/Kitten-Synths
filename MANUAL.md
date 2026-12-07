@@ -269,6 +269,13 @@ Con cada sección y con el autoguardado se guardan además la **parte LITE** (su
 
 **250 sonidos** en total (150 de SLOOP y 100 de MUUG), navegables por tipo: bajos, teclados, órganos, pads, leads, plucks, stabs y efectos. Todos nivelados entre sí. Hay lugar para **32 presets propios**.
 
+#### Favoritos
+
+Con el sonido a la vista en la página **PRESETS** (pista de sinte), la **perilla 4 (FAV)** lo agrega a tus favoritos girando a la derecha y lo quita girando a la izquierda. Podés tener hasta **16**, de fábrica o propios: quedan al principio de la lista, en el orden en que los agregaste.
+
+- **Perilla 3 (LIST):** a la derecha salta al primer favorito; a la izquierda sale de los favoritos, al primer sonido de la lista completa. Así volvés a tus favoritos sin recorrer los 250 sonidos con la perilla 1.
+- **Se guardan solos** en los ajustes del FM-1 cuando el secuenciador está **detenido** y pasó un momento (1,5 s) sin tocar nada. Si los agregás con la canción sonando, detené el secuenciador un instante antes de apagar el equipo.
+
 ### Polifonía (voces)
 
 Hay un presupuesto de **8 voces compartido entre todas las pistas sintetizadoras**; si tocás más, se retira la voz más vieja con un fade (nunca el bajo ni el lead). Cada motor tiene su tope cuando suena solo:

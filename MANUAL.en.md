@@ -269,6 +269,13 @@ With each section and with autosave, the **LITE part** (its sound and its sequen
 
 **250 sounds** in all (150 from SLOOP and 100 from MUUG), browsable by type: basses, keys, organs, pads, leads, plucks, stabs and effects. All levelled with each other. There is room for **32 presets of your own**.
 
+#### Favourites
+
+With a sound on the **PRESETS** page (synth track), **knob 4 (FAV)** adds it to your favourites turning right and removes it turning left. You can have up to **16**, factory or your own: they sit at the top of the list, in the order you added them.
+
+- **Knob 3 (LIST):** right jumps to the first favourite; left leaves the favourites, to the first sound of the full list. That way you get back to your favourites without turning knob 1 through all 250 sounds.
+- **They are saved by themselves** in the FM-1's settings when the sequencer is **stopped** and a moment (1.5 s) has passed with nothing touched. If you add them while the song plays, stop the sequencer for an instant before you switch the device off.
+
 ### Polyphony (voices)
 
 There is a budget of **8 voices shared by all the synth tracks**; if you play more, the oldest voice leaves with a fade (never the bass or the lead). Each engine has its own cap when it plays alone:

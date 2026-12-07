@@ -1,0 +1,126 @@
+diff --git a/firmware/src/project.c b/firmware/src/project.c
+index 30a9dde..76db158 100644
+--- a/firmware/src/project.c
++++ b/firmware/src/project.c
+@@ -1258,9 +1258,9 @@ UI_SMALL static void persist_flush_now(void)
+     }
+ #endif
+ }
++static uint32_t sec_tried;                                       /* (fix-28: out of sections_flush, for the test) */
+ UI_SMALL static void sections_flush(void)                        /* main loop */
+ {
+-    static uint32_t tried;
+     if (srec_done) {
+         song_dirty = srec_done != 0xFFu;
+         if (song_dirty) {
+@@ -1301,10 +1301,13 @@ UI_SMALL static void sections_flush(void)                        /* main loop */
+         settings_later = 0;
+         song_dirty = 1;                                 /* (settings_save when quiet, with the song) */
+     }
+-    if ((!sec_dirty && !song_dirty) || song.playing || transport_req || !audio_quiet() || fm1_ms - ui_input_ms < 1500u ||
+-        fm1_ms - tried < 5000u)
++    /* (fix-28) fav_dirty too: a favourite added or removed (PRESETS, KNOB 4) was only written when some other change
++     * (a song, a section) made this run, or at an update: it was lost at the next power-off. Written, as the rest, when
++     * stopped and quiet, 1.5 s after the last touch */
++    if ((!sec_dirty && !song_dirty && !fav_dirty) || song.playing || transport_req || !audio_quiet() ||
++        fm1_ms - ui_input_ms < 1500u || fm1_ms - sec_tried < 5000u)
+         return;
+-    tried = fm1_ms;                                     /* (a failed write: again in 5 s, not every frame) */
++    sec_tried = fm1_ms;                                     /* (a failed write: again in 5 s, not every frame) */
+     sections_write();
+     if (sec_dirty)
+         ui_message("SAVE ERROR: RETRYING");
+diff --git a/firmware/src/ui.c b/firmware/src/ui.c
+index a88602d..cd7e2a7 100644
+--- a/firmware/src/ui.c
++++ b/firmware/src/ui.c
+@@ -1050,6 +1050,18 @@ UI_SMALL static void preset_go(uint32_t n)                    /* load list index
+     ui.force = 1;
+ }
+ 
++/* (fix-28) PRESETS, KNOB 3 LIST: right goes to the first favourite, left to the first sound after them (the list is a
++ * ring, the favourites at its top: back to them without turning KNOB 1 through every sound) */
++UI_SMALL static void fav_jump(int in)
++{
++    uint32_t b[FAV_N], nf = fav_list(b);
++    if (!nf) {
++        ui_message("NO FAVS (KNOB 4)");
++        return;
++    }
++    preset_go(in ? 0u : nf);
++}
++
+ /* HOME: what KNOB k edits: the engine's four main parameters; on the drum track
+  * LEVEL and REV (GLO > DRUMS), PAN and LEN */
+ UI_SMALL static const param_desc_t *home_param(uint32_t k, int16_t **vp)
+diff --git a/firmware/src/ui_draw.c b/firmware/src/ui_draw.c
+index f345a40..afb8919 100644
+--- a/firmware/src/ui_draw.c
++++ b/firmware/src/ui_draw.c
+@@ -1022,7 +1022,7 @@ UI_SMALL static void draw_columns(void)
+         fmt_int(u + 1, (int32_t)total);
+         draw_column(0, "No.", val, u, VAL(0u), -1, ICON_NONE);
+         draw_column(1, "ENG", ENGINES[TSEL->eng_req]->name, "", VAL(1u), -1, engine_icon(ENGINES[TSEL->eng_req]->name));
+-        draw_column(2, "", "", "", C_HI, -1, ICON_AUTO);
++        draw_column(2, "LIST", fav_at >= 0 ? "FAV" : "ALL", "", VAL(2u), -1, ICON_NONE);   /* (fix-28) KNOB 3 */
+         draw_column(3, "FAV", fav_has(fav_key()) ? "ON" : "--", "", VAL(3u), -1, ICON_NONE);   /* (2.7) KNOB 4 */
+         return;
+     }
+diff --git a/firmware/src/ui_input.c b/firmware/src/ui_input.c
+index ea33a3a..b0aa03f 100644
+--- a/firmware/src/ui_input.c
++++ b/firmware/src/ui_input.c
+@@ -519,6 +519,8 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
+                 preset_go((uint32_t)(((int32_t)cur + steps % (int32_t)total + (int32_t)total) % (int32_t)total));
+         } else if (slot == 1u && !is_drum(TSEL)) {
+             select_engine((TSEL->eng_req + (steps > 0 ? 1u : NENGINES - 1u)) % NENGINES);
++        } else if (slot == 2u && !is_drum(TSEL)) {          /* (fix-28) KNOB 3: LIST, right the favourites, left out of them */
++            fav_jump(steps > 0);
+         } else if (slot == 3u && !is_drum(TSEL)) {          /* (2.7) KNOB 4: FAV, right adds the sound, left removes it */
+             fav_toggle(steps > 0);
+         }
+diff --git a/tests/run_tests.sh b/tests/run_tests.sh
+index 34b8895..9d0e70e 100644
+--- a/tests/run_tests.sh
++++ b/tests/run_tests.sh
+@@ -69,6 +69,9 @@ run "after Felucca 1.4 / 1.5: INSERT, filter TYPE, ENV SYNC, LFO 2, drum mutes,
+ 
+ $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/ui_pages_test" tests/ui_pages_test.c -lm
+ run "live UI: pages, layers (punch, steps, erase, roll, key, mix), holds, drums, REC, fuzz" "$OUT/ui_pages_test" "$OUT"
++# (fix-28) the favourites are written on their own: the guard of sections_flush (project.c, not in any host unit: it
++# needs the flash) must let a changed favourite (fav_dirty) through; before, only a song or a section did
++run "favourites (fix-28): sections_flush writes when only the favourites changed" sh -c 'sed -n "/UI_SMALL static void sections_flush/,/sections_write();/p" firmware/src/project.c | grep -q "!fav_dirty"'
+ # no divide by 0 (the FM-1 runs with the div0 trap off, hal/fm1_irq.h: a real one would give a wrong value
+ # silently): the UI fuzz, the sequencer, the projects and a minute of random live use, with UBSan
+ UBSAN="${CC_UB:-cc} -O1 -w -fsanitize=integer-divide-by-zero -fno-sanitize-recover=integer-divide-by-zero -Ibuild/gen -Ifirmware/src -Ifirmware/hal"
+diff --git a/tests/ui_pages_test.c b/tests/ui_pages_test.c
+index 1433ed2..f12ef6c 100644
+--- a/tests/ui_pages_test.c
++++ b/tests/ui_pages_test.c
+@@ -1920,6 +1920,17 @@ int main(int argc, char **argv)
+         encs[panel.enc[EN_K4]] = -1; frames(2);      /* removed: the first one moves up */
+         preset_pos(&total1);
+         ok &= total1 == total0 + 1u && !strcmp(ui.msg, "FAV REMOVED") && fav[1] == FAV_NONE && fav_dirty;
++        {   /* (fix-28) KNOB 3 LIST: out of the favourites (left) and back to the first one (right) */
++            uint32_t cur2;
++            preset_go(5); frames(2);                     /* a sound deep in the list */
++            ok &= fav_at < 0;
++            encs[panel.enc[EN_K3]] = 1; frames(2);
++            cur2 = preset_pos(&total1);
++            ok &= cur2 == 0u && fav_at == 0 && trk[1].eng_req == e0 && trk[1].preset == p0;
++            encs[panel.enc[EN_K3]] = -1; frames(2);
++            cur2 = preset_pos(&total1);
++            ok &= cur2 == 1u && fav_at < 0;              /* the first sound after the one favourite */
++        }
+         {   /* Program Change: the n-th sound of the list without the favourites, as before */
+             uint32_t kk;
+             e = preset_at(1, &kk);
+@@ -1936,7 +1947,7 @@ int main(int argc, char **argv)
+             pc_bank[2] = 0; pc_req[2] = 0;
+             preset_go_to(&trk[2], 0);
+         }
+-        check(ok, "favourites (2.7): PRESETS page KNOB 4 adds / removes, at the top of the list in order; Program Change as before, Bank Select reaches index 128 (2.7.2)");
++        check(ok, "favourites (2.7): PRESETS page KNOB 4 adds / removes, at the top of the list in order; (fix-28) KNOB 3 LIST jumps in and out; Program Change as before, Bank Select reaches index 128 (2.7.2)");
+         for (k = 0; k < FAV_N; k++) fav[k] = FAV_NONE;
+         fav_at = -1; fav_dirty = 0;
+         go_home(); frames(2);

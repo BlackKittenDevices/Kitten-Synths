@@ -2,6 +2,15 @@
 
 Versión **2.8-kitten** (sobre SLOOP 2.8). Cada parche (`fix-NN.patch`) se aplica después de `muug.patch`.
 
+## fix-28 · Favoritos que se guardan, y atajo desde PRESETS (issue #6)
+
+- Informe (inge-arnesen): los favoritos de la página PRESETS desaparecen al apagar y encender el FM-1.
+- Causa (de SLOOP 2.7, no de Kitten): al agregar o quitar un favorito el firmware solo marcaba "cambió" (`fav_dirty`), pero la condición del guardado automático en segundo plano (`sections_flush`) miraba solo las secciones y la canción. El favorito se escribía únicamente si otro cambio coincidía, o al reiniciar por una actualización: al apagar, se perdía.
+- Ahora un favorito cambiado se guarda solo, como lo demás: con el secuenciador detenido, el audio quieto y 1,5 s sin tocar nada.
+- Nuevo en PRESETS, **perilla 3 (LIST)**: a la derecha salta al primer favorito; a la izquierda sale de ellos hacia el primer sonido de la lista completa. La columna muestra FAV o ALL según dónde estás; sin favoritos avisa.
+- MANUAL: sección *Favoritos* (antes no estaba explicado).
+- Prueba: el salto de la perilla 3 se verifica en `ui_pages_test`; la condición de guardado (que vive en la parte de flash, fuera de las pruebas de PC) se verifica en `run_tests.sh`.
+
 ## Notas finales (documentación)
 
 - Probado por el autor con la v2.8-kitten.14: CPU entre 50 y 60 % con todo sonando, sin glitches en los auriculares ni en las 8 pistas grabadas por USB (issue #5).
